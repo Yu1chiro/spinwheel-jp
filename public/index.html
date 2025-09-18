@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spin Wheel!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;900&display=swap');
+        body { font-family: 'Poppins', sans-serif; }
+        
+        .wheel-container { 
+            position: relative; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #canvas { 
+            transition: transform 6s cubic-bezier(0.2, 0.8, 0.2, 1);
+            border-radius: 50%;
+            box-shadow: 0 0 50px rgba(139, 92, 246, 0.3), 
+                        0 0 100px rgba(236, 72, 153, 0.2),
+                        inset 0 0 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* Jarum penunjuk yang menunjuk ke atas dari tengah */
+        .pointer {
+            position: absolute;
+            width: 0;
+            height: 0;
+            top: 0; /* Posisikan di bagian atas container */
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 30;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-bottom: 50px solid #f59e0b; /* Segitiga menunjuk ke bawah */
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+        }
+
+        .pointer-base {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(45deg, #1f2937, #374151);
+            border-radius: 50%;
+            border: 4px solid #6b7280;
+            z-index: 35;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.1);
+        }
+        
+        .winner-popup {
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            backdrop-filter: blur(10px);
+        }
+        
+        /* Animasi berkilau untuk judul */
+        @keyframes shimmer {
+            0% { background-position: -200% center; }
+            100% { background-position: 200% center; }
+        }
+        
+        .shimmer-text {
+            background: linear-gradient(90deg, #8b5cf6, #ec4899, #3b82f6, #10b981, #f59e0b);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: shimmer 3s linear infinite;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-purple-900 to-gray-800 text-white min-h-screen overflow-x-hidden">
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute -top-4 -right-4 w-72 h-72 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
+        <div class="absolute -bottom-8 -left-4 w-72 h-72 bg-pink-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse" style="animation-delay: 2s;"></div>
+        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-blue-500 rounded-full mix-blend-multiply filter blur-xl opacity-10 animate-pulse" style="animation-delay: 4s;"></div>
+    </div>
+
+    <div class="relative z-10 flex flex-col items-center justify-center min-h-screen p-4 sm:p-6 lg:p-8">
+        
+        <div class="text-center mb-6 sm:mb-8 lg:mb-12">
+            <h1 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-black uppercase tracking-wider shimmer-text mb-2">
+                Spin The Wheel
+            </h1>
+            <p class="text-sm sm:text-base lg:text-lg text-gray-300 font-medium">&copy; Hera - 2025</p>
+        </div>
+
+        <div class="wheel-container mb-6 sm:mb-8 lg:mb-12">
+            <div class="pointer"></div>
+            
+            <div class="pointer-base"></div>
+            
+            <canvas id="canvas" 
+                    class="w-72 h-72 sm:w-80 sm:h-80 md:w-96 md:h-96 lg:w-[500px] lg:h-[500px]"
+                    width="500" 
+                    height="500">
+            </canvas>
+        </div>
+
+        <div id="status-indicator" class="text-center">
+            <div class="inline-flex items-center px-4 py-2 rounded-full bg-gray-800 border border-gray-700 transition-all duration-300">
+                <div id="status-dot" class="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></div>
+                <span id="status-text" class="text-sm font-medium">Siap untuk Spin!</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="winner-popup" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center opacity-0 pointer-events-none transform scale-90 p-4 z-50">
+        <div class="bg-gradient-to-br from-gray-800 to-gray-900 border-4 border-yellow-400 p-6 sm:p-8 lg:p-10 rounded-2xl shadow-2xl text-center max-w-md w-full mx-4">
+            <p class="text-lg sm:text-2xl text-gray-300 mb-2 font-medium">Selamat Kepada:</p>
+            <h2 id="winner-name" class="text-4xl sm:text-5xl lg:text-6xl font-bold text-yellow-400 mb-6 sm:mb-8 break-words"></h2>
+            <button id="close-popup" class="w-full bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold py-2 sm:py-3 px-6 rounded-lg transition-colors duration-300">
+                Tutup
+            </button>
+        </div>
+    </div>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <script>
+    // --- KONFIGURASI FIREBASE ---
+    const firebaseConfig = {
+        apiKey: "AIzaSyCVioJakdNfcUnYjx8DOFjxDqDOq4C3-HY",
+        authDomain: "spin-wheel-484ff.firebaseapp.com",
+        databaseURL: "https://spin-wheel-484ff-default-rtdb.firebaseio.com",
+        projectId: "spin-wheel-484ff",
+        storageBucket: "spin-wheel-484ff.firebasestorage.app",
+        messagingSenderId: "451507824967",
+        appId: "1:451507824967:web:117f61587b76b213188462",
+        measurementId: "G-EX4S1TE2Z3"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    // --- SETUP CANVAS & ELEMEN UI ---
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const [width, height] = [canvas.width, canvas.height];
+    const centerX = width / 2;
+    const centerY = height / 2;
+    const radius = width / 2 - 10;
+    
+    const initialSegments = ["Menunggu", "Admin", "Memutar", "Roda..."];
+    let segments = [...initialSegments];
+    const colors = ["#8B5CF6", "#EC4899", "#3B82F6", "#10B981", "#F97316", "#EAB308", "#6366F1", "#EF4444"];
+    
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+    const winnerPopup = document.getElementById('winner-popup');
+    const winnerNameEl = document.getElementById('winner-name');
+    const closePopupBtn = document.getElementById('close-popup');
+
+    // --- VARIABEL KONTROL LOGIKA ---
+    let currentRotation = 0;
+    let isSpinning = false;
+    let isFirstLoad = true; 
+
+    // --- FUNGSI-FUNGSI UTAMA ---
+
+    const drawWheel = () => {
+        const arcSize = 2 * Math.PI / segments.length;
+        ctx.clearRect(0, 0, width, height);
+        ctx.font = 'bold 16px Poppins';
+        for (let i = 0; i < segments.length; i++) {
+            const angle = i * arcSize;
+            ctx.beginPath();
+            ctx.fillStyle = colors[i % colors.length];
+            ctx.moveTo(centerX, centerY);
+            ctx.arc(centerX, centerY, radius, angle, angle + arcSize);
+            ctx.closePath();
+            ctx.fill();
+            ctx.save();
+            ctx.fillStyle = "white";
+            ctx.translate(centerX, centerY);
+            ctx.rotate(angle + arcSize / 2);
+            ctx.textAlign = "right";
+            const displayName = segments[i].length > 10 ? segments[i].substring(0, 9) + '...' : segments[i];
+            ctx.fillText(displayName, radius - 15, 5);
+            ctx.restore();
+        }
+    };
+
+    const resetWheel = () => {
+        isSpinning = false;
+        segments = [...initialSegments];
+        canvas.style.transition = 'none';
+        canvas.style.transform = `rotate(0deg)`;
+        currentRotation = 0;
+        setTimeout(() => {
+            canvas.style.transition = 'transform 6s cubic-bezier(0.2, 0.8, 0.2, 1)';
+        }, 50);
+        drawWheel();
+        statusText.textContent = 'Menunggu Admin memulai...';
+        statusDot.classList.remove('bg-yellow-500');
+        statusDot.classList.add('bg-red-500');
+    };
+
+    const displayStaticResult = (data) => {
+        segments = data.segments;
+        drawWheel();
+
+        const segmentCount = segments.length;
+        const arcSizeDegrees = 360 / segmentCount;
+        const targetAngle = (data.winnerIndex * arcSizeDegrees) + (arcSizeDegrees / 2);
+
+        const finalRotation = 270 - targetAngle;
+
+        canvas.style.transition = 'none';
+        canvas.style.transform = `rotate(${finalRotation}deg)`;
+        currentRotation = finalRotation;
+        setTimeout(() => { 
+            canvas.style.transition = 'transform 6s cubic-bezier(0.2, 0.8, 0.2, 1)';
+        }, 50);
+
+        statusText.textContent = `Pemenang terakhir: ${data.winnerName}`;
+        statusDot.classList.remove('bg-yellow-500', 'bg-red-500');
+        statusDot.classList.add('bg-green-500');
+    };
+    
+    const startSpinAnimation = (data) => {
+        if (isSpinning) return;
+        isSpinning = true;
+        segments = data.segments;
+        drawWheel();
+
+        statusText.textContent = 'Berputar...';
+        statusDot.classList.remove('bg-green-500', 'bg-red-500');
+        statusDot.classList.add('bg-yellow-500');
+
+        const segmentCount = segments.length;
+        const arcSizeDegrees = 360 / segmentCount;
+        const targetAngle = (data.winnerIndex * arcSizeDegrees) + (arcSizeDegrees / 2);
+        
+        const fullRotations = 5 * 360;
+        
+        // PERUBAHAN DI SINI: Dua baris berikut yang mendefinisikan dan menggunakan 'randomOffset' dihapus.
+        // const randomOffset = Math.random() * (arcSizeDegrees - 10) - (arcSizeDegrees / 2 - 5);
+        const finalRotation = currentRotation + fullRotations + (270 - targetAngle); // "+ randomOffset" dihapus
+        
+        canvas.style.transform = `rotate(${finalRotation}deg)`;
+        currentRotation = finalRotation;
+        
+        setTimeout(() => {
+            isSpinning = false;
+            winnerNameEl.textContent = data.winnerName;
+            winnerPopup.classList.remove('opacity-0', 'pointer-events-none', 'scale-90');
+            winnerPopup.classList.add('opacity-100', 'scale-100');
+            statusText.textContent = `Pemenang: ${data.winnerName}`;
+            statusDot.classList.remove('bg-yellow-500');
+            statusDot.classList.add('bg-green-500');
+        }, 6500);
+    };
+
+    closePopupBtn.addEventListener('click', () => {
+         winnerPopup.classList.remove('opacity-100', 'scale-100');
+         winnerPopup.classList.add('opacity-0', 'pointer-events-none', 'scale-90');
+    });
+
+    // --- KONEKSI FIREBASE ---
+    database.ref('latestSpin').on('value', (snapshot) => {
+        const data = snapshot.val();
+
+        if (isFirstLoad) {
+            if (data) {
+                displayStaticResult(data);
+            } else {
+                resetWheel();
+            }
+            isFirstLoad = false;
+            return;
+        }
+
+        if (data) {
+            startSpinAnimation(data);
+        } else {
+            resetWheel();
+        }
+    });
+    
+    // Inisialisasi roda saat halaman dimuat
+    drawWheel();
+</script>
+</body>
+</html>

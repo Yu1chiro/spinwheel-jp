@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Spin Wheel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
+        body { font-family: 'Poppins', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen p-4 sm:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <header class="flex justify-between items-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-cyan-400">Admin Dashboard</h1>
+            <a href="/logout" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 transform hover:scale-105">
+                Logout
+            </a>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            
+            <div class="md:col-span-1 bg-gray-800 p-6 rounded-2xl shadow-2xl border border-gray-700 flex flex-col items-center">
+                <h2 class="text-2xl font-semibold mb-6 text-center">Kontrol Pemenang</h2>
+                
+                <button id="spin-btn" class="w-full bg-gradient-to-r from-green-400 to-blue-500 hover:from-green-500 hover:to-blue-600 text-white font-bold text-lg py-4 px-6 rounded-xl transition duration-300 transform hover:scale-105 shadow-lg mb-4">
+                    🚀 SPIN THE WHEEL
+                </button>
+                
+                <button id="reset-btn" class="w-full bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold py-3 px-4 rounded-xl transition duration-300 transform hover:scale-105 shadow-lg">
+                    🔄 Reset Semua Data
+                </button>
+                
+                <div id="spin-status" class="mt-4 text-center text-gray-300 h-6"></div>
+            </div>
+
+            <div class="md:col-span-2 bg-gray-800 p-6 rounded-2xl shadow-2xl border border-gray-700">
+                <h2 class="text-2xl font-semibold mb-4">🏆 Daftar terpilih</h2>
+                <div id="winners-list" class="space-y-3 max-h-[60vh] overflow-y-auto pr-2">
+                    <p class="text-gray-400">Memuat data pemenang...</p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script>
+        // --- KONFIGURASI FIREBASE ANDA ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyCVioJakdNfcUnYjx8DOFjxDqDOq4C3-HY",
+            authDomain: "spin-wheel-484ff.firebaseapp.com",
+            databaseURL: "https://spin-wheel-484ff-default-rtdb.firebaseio.com",
+            projectId: "spin-wheel-484ff",
+            storageBucket: "spin-wheel-484ff.firebasestorage.app",
+            messagingSenderId: "451507824967",
+            appId: "1:451507824967:web:117f61587b76b213188462",
+            measurementId: "G-EX4S1TE2Z3"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // --- ELEMEN DOM ---
+        const spinBtn = document.getElementById('spin-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const winnersList = document.getElementById('winners-list');
+        const spinStatus = document.getElementById('spin-status');
+
+        // --- FUNGSI ---
+        const fetchWinners = () => {
+            database.ref('winners').on('value', (snapshot) => {
+                winnersList.innerHTML = '';
+                const winners = snapshot.val();
+                if (winners) {
+                    const sortedWinners = Object.values(winners).sort((a, b) => b.timestamp - a.timestamp);
+                    sortedWinners.forEach(winner => {
+                        const winnerEl = document.createElement('div');
+                        winnerEl.className = 'bg-gray-700 p-3 rounded-lg flex justify-between items-center';
+                        const date = new Date(winner.timestamp).toLocaleString('id-ID');
+                        winnerEl.innerHTML = `
+                            <span class="font-semibold text-lg text-cyan-300">${winner.winnerName}</span>
+                            <span class="text-xs text-gray-400">${date}</span>
+                        `;
+                        winnersList.appendChild(winnerEl);
+                    });
+                } else {
+                    winnersList.innerHTML = '<p class="text-gray-400 text-center py-4">Belum ada pemenang.</p>';
+                }
+            });
+        };
+
+        // --- EVENT LISTENERS ---
+        spinBtn.addEventListener('click', async () => {
+            spinStatus.textContent = 'Memutar...';
+            spinBtn.disabled = true;
+
+            try {
+                const response = await fetch('/api/spin', { method: 'POST' });
+                const result = await response.json();
+                
+                if (response.ok) {
+                    spinStatus.textContent = `${result.winner.winnerName} terpilih!`;
+                } else {
+                    spinStatus.textContent = result.message;
+                }
+            } catch (error) {
+                spinStatus.textContent = 'Terjadi kesalahan jaringan.';
+            } finally {
+                setTimeout(() => { 
+                    spinStatus.textContent = '';
+                    spinBtn.disabled = false;
+                }, 3000);
+            }
+        });
+
+        resetBtn.addEventListener('click', async () => {
+            if (confirm('Apakah Anda yakin ingin mereset semua data pemenang? Aksi ini tidak bisa dibatalkan.')) {
+                try {
+                    const response = await fetch('/api/reset', { method: 'POST' });
+                    const result = await response.json();
+                    alert(result.message);
+                } catch (error) {
+                    alert('Gagal mereset data.');
+                }
+            }
+        });
+
+        // --- Inisialisasi ---
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchWinners();
+        });
+    </script>
+</body>
+</html>
